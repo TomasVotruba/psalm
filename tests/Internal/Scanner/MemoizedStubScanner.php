@@ -179,6 +179,12 @@ final class MemoizedStubScanner extends FileScanner
         $key = $this->getSettingsKey($codebase, $contents_hash)
             . self::getStateKey($codebase, $serialized_classlikes, $named_classlikes, $words);
         $scan = self::$scans[$key] ?? null;
+        $file = ($d = getenv('STUB_DIR')) ? $d . '/' . $key : null;
+        if ($scan === null && $file !== null && is_file($file)) {
+            $scan = unserialize(file_get_contents($file));
+            self::$size += strlen($scan['storages']);
+            $GLOBALS['c_disk'] = ($GLOBALS['c_disk'] ?? 0) + 1;
+        } elseif ($scan === null) { $GLOBALS['c_miss'] = ($GLOBALS['c_miss'] ?? 0) + 1; }
 
         if ($scan !== null) {
             unset(self::$scans[$key]);
@@ -196,6 +202,7 @@ final class MemoizedStubScanner extends FileScanner
         if ($scan !== null) {
             self::$scans[$key] = $scan;
             self::$size += strlen($scan['storages']);
+            if ($file !== null) { file_put_contents($file . getmypid(), serialize($scan)); rename($file . getmypid(), $file); }
 
             while (self::$size > self::MAX_SIZE && ($oldest_key = array_key_first(self::$scans)) !== null) {
                 self::$size -= strlen(self::$scans[$oldest_key]['storages']);

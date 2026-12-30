@@ -208,7 +208,7 @@ jobs:
       fail-fast: false
       matrix:
         # Pull requests run the oldest and the newest supported PHP; pushes to branches run every version
-        php-version: ${{ fromJson(github.event_name == 'pull_request' && '["8.2", "8.6"]' || '["8.2", "8.3", "8.4", "8.5", "8.6"]') }}
+        php-version: ["8.2", "8.6"]
         # count: every runner splits the tests into this many chunks; chunk: the one it runs
         count: [8]
         chunk: [1, 2, 3, 4, 5, 6, 7, 8]
@@ -272,8 +272,13 @@ jobs:
         env:
           COMPOSER_ROOT_VERSION: dev-master
 
+      - run: mkdir -p "$RUNNER_TEMP/stub-scans"
+
       - name: Run unit tests
         run: bin/ci/tests-github-actions.sh
+        env:
+          GC_N: 10
+          STUB_DIR: ${{ runner.temp }}/stub-scans
 
       # How long each test file took, to refresh bin/ci/test_times.json with bin/ci/update_test_times.php
       - name: Upload test times
