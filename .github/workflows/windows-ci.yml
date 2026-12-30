@@ -28,8 +28,8 @@ jobs:
       fail-fast: false
       matrix:
         # more runners than on Linux (8): the tests take about a quarter longer on Windows
-        count: [12]
-        chunk: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        count: [16]
+        chunk: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 
     env:
       CHUNK_COUNT: "${{ matrix.count }}"

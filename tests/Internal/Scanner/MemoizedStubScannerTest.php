@@ -16,6 +16,7 @@ use Psalm\Internal\Scanner\UnresolvedConstant\ScalarValue;
 use Psalm\Tests\TestCase;
 use Psalm\Tests\TestConfig;
 use Psalm\Type;
+use Psalm\Type\Union;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -437,7 +438,11 @@ final class MemoizedStubScannerTest extends TestCase
     private static function expandObjects(mixed $value): mixed
     {
         if (is_object($value)) {
-            return [$value::class, self::expandObjects((array) $value)];
+            $properties = (array) $value;
+            // how a type is printed is kept in it once it is computed
+            unset($properties["\0" . Union::class . "\0id"], $properties["\0" . Union::class . "\0exact_id"]);
+
+            return [$value::class, self::expandObjects($properties)];
         }
 
         return is_array($value) ? array_map(self::expandObjects(...), $value) : $value;

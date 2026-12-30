@@ -200,9 +200,11 @@ final class MemoizedStubScanner extends FileScanner
         $scan = $this->scanAndRecord($codebase, $file_storage, $progress, $serialized_classlikes);
 
         if ($scan !== null) {
+            // a type the static caches share may be marked as checked by an earlier test case
+            $scan['storages'] = str_replace('s:7:"checked";b:1;', 's:7:"checked";b:0;', $scan['storages']);
             self::$scans[$key] = $scan;
             self::$size += strlen($scan['storages']);
-            if ($file !== null) { file_put_contents($file . getmypid(), serialize($scan)); rename($file . getmypid(), $file); }
+            if ($file !== null) { file_put_contents($file . getmypid(), serialize($scan)); if (is_file($file) || !@rename($file . getmypid(), $file)) { @unlink($file . getmypid()); } }
 
             while (self::$size > self::MAX_SIZE && ($oldest_key = array_key_first(self::$scans)) !== null) {
                 self::$size -= strlen(self::$scans[$oldest_key]['storages']);
