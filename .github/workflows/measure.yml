@@ -1,0 +1,173 @@
+name: Measure
+on:
+  push:
+    branches: ['gc-measure']
+permissions:
+  contents: read
+jobs:
+  linux:
+    name: "Unit Tests - PHP ${{ matrix.php-version }} ${{ matrix.chunk }}/${{ matrix.count }}"
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pull requests run the oldest and the newest supported PHP; pushes to branches run every version
+        php-version: ["8.2", "8.6"]
+        # count: every runner splits the tests into this many chunks; chunk: the one it runs
+        count: [8]
+        chunk: [1, 2, 3, 4, 5, 6, 7, 8]
+
+    env:
+      CHUNK_COUNT: "${{ matrix.count }}"
+      CHUNK_NUMBER: "${{ matrix.chunk }}"
+
+    steps:
+      # setup-php downloads PHP with curl, which waits 5 minutes for a server that doesn't answer before trying a mirror
+      - name: Limit how long curl waits for a connection
+        run: echo 'connect-timeout = 10' | sudo tee /root/.curlrc
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: "${{ matrix.php-version }}"
+          ini-values: zend.assertions=1, assert.exception=1
+          #ini-values: zend.assertions=1, assert.exception=1, opcache.enable_cli=1, opcache.jit=function, opcache.jit_buffer_size=512M
+          tools: composer:v2
+          coverage: none
+          extensions: none, curl, dom, filter, intl, json, libxml, mbstring, opcache, openssl, pcntl, pcre, phar, posix, reflection, simplexml, spl, tokenizer, xml, xmlwriter
+        env:
+          fail-fast: true
+
+      # git waits 5 minutes for a server that doesn't answer, with no setting to change it
+      - name: Check out the code
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        timeout-minutes: 1
+        continue-on-error: true
+
+      - name: Check out the code again if it failed
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Get Composer Cache Directories
+        id: composer-cache
+        run: |
+          echo "files_cache=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+          echo "vcs_cache=$(composer config cache-vcs-dir)" >> $GITHUB_OUTPUT
+
+      - name: Generate composer.lock
+        run: |
+          composer update --no-install
+        env:
+          COMPOSER_ROOT_VERSION: dev-master
+
+      - name: Cache composer cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        with:
+          path: |
+            ${{ steps.composer-cache.outputs.files_cache }}
+            ${{ steps.composer-cache.outputs.vcs_cache }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - name: Run composer install
+        run: composer install -o
+        env:
+          COMPOSER_ROOT_VERSION: dev-master
+
+      - name: Generate the chunks
+        shell: bash
+        run: php bin/ci/generate_testsuites.php "$CHUNK_COUNT"
+
+      - name: Measure
+        shell: bash
+        env:
+          OFFSET: "${{ matrix.php-version == '8.2' && 0 || 2 }}"
+        run: bash .measure/run.sh
+
+  windows:
+    name: "Windows ${{ matrix.chunk }}"
+
+    runs-on: windows-latest
+    timeout-minutes: 70
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # more runners than on Linux (8): the tests take about a quarter longer on Windows
+        count: [12]
+        chunk: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
+    env:
+      CHUNK_COUNT: "${{ matrix.count }}"
+      CHUNK_NUMBER: "${{ matrix.chunk }}"
+
+    steps:
+      - name: Set git to use LF
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.6'
+          #ini-values: zend.assertions=1, assert.exception=1, opcache.enable_cli=1, opcache.jit=function, opcache.jit_buffer_size=512M
+          # Windows workers share OPcache; cached final classes bypass BypassFinals' source rewriting.
+          ini-values: zend.assertions=1, assert.exception=1, opcache.enable_cli=0, opcache.jit=off
+          tools: composer:v2
+          coverage: none
+          #extensions: none, curl, dom, filter, intl, json, libxml, mbstring, openssl, opcache, pcre, phar, reflection, simplexml, spl, tokenizer, xml, xmlwriter
+          extensions: none, curl, dom, filter, intl, json, libxml, mbstring, openssl, pcre, phar, reflection, simplexml, spl, tokenizer, xml, xmlwriter
+        env:
+          fail-fast: true
+
+      - name: PHP Version
+        run: |
+          php -v
+          php -r 'var_dump(PHP_VERSION_ID);'
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Get Composer Cache Directories
+        id: composer-cache
+        run: |
+          echo "files_cache=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+          echo "vcs_cache=$(composer config cache-vcs-dir)" >> $GITHUB_OUTPUT
+        shell: bash
+
+      - name: Generate composer.lock
+        run: |
+          composer update --no-install
+        env:
+          COMPOSER_ROOT_VERSION: dev-master
+
+      - name: Cache composer cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        with:
+          path: |
+            ${{ steps.composer-cache.outputs.files_cache }}
+            ${{ steps.composer-cache.outputs.vcs_cache }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - name: Run composer install
+        run: composer install -o
+        env:
+          COMPOSER_ROOT_VERSION: dev-master
+
+      - name: Generate the chunks
+        shell: bash
+        run: php bin/ci/generate_testsuites.php "$CHUNK_COUNT"
+
+      - name: Measure
+        shell: bash
+        env:
+          OFFSET: "0"
+        run: bash .measure/run.sh
+

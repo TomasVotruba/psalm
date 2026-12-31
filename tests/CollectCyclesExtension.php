@@ -31,7 +31,11 @@ final class CollectCyclesExtension implements Extension
             #[Override]
             public function notify(Finished $event): void
             {
-                gc_collect_cycles();
+                static $i = 0;
+                $n = (int) \getenv('GC_EVERY');
+                if ($n !== 0 && ++$i % $n === 0) {
+                    gc_collect_cycles();
+                }
             }
         });
     }
