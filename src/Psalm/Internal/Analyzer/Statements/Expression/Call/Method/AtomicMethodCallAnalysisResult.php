@@ -48,7 +48,7 @@ final class AtomicMethodCallAnalysisResult
     public bool $arguments_analysis_failed = false;
 
     /**
-     * @var array<string>
+     * @var list<string>
      */
     public array $invalid_method_call_types = [];
 
@@ -68,7 +68,7 @@ final class AtomicMethodCallAnalysisResult
     public array $non_existent_interface_method_ids = [];
 
     /**
-     * @var array<string>
+     * @var list<string>
      */
     public array $non_existent_magic_method_ids = [];
 
@@ -153,7 +153,7 @@ final class AtomicMethodCallAnalysisResult
      * Sets aside the methods the earlier targets of the call found and missed, and how they return, so that those of
      * the next target can be told apart
      *
-     * @return array{array<string, bool>, bool, array<string>, array<string>, array<string>, bool, bool}
+     * @return array{array<string, bool>, bool, array<string>, array<string>, list<string>, bool, bool}
      * @psalm-external-mutation-free
      */
     public function startTarget(): array
@@ -183,7 +183,7 @@ final class AtomicMethodCallAnalysisResult
     /**
      * Adds back what startTarget() set aside, without the methods the target missed when $drop_missing_methods is true
      *
-     * @param array{array<string, bool>, bool, array<string>, array<string>, array<string>, bool, bool} $aside
+     * @param array{array<string, bool>, bool, array<string>, array<string>, list<string>, bool, bool} $aside
      * @psalm-external-mutation-free
      */
     public function endTarget(array $aside, bool $drop_missing_methods): void
