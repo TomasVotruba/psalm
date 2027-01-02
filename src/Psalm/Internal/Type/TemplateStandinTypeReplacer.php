@@ -2715,7 +2715,6 @@ final class TemplateStandinTypeReplacer
                 foreach ($replacement_type->getAtomicTypes() as $replacement_atomic_type) {
                     $replacements_found = false;
 
-                    // @codingStandardsIgnoreStart
                     if ($replacement_atomic_type instanceof TTemplateKeyOf
                         && isset($template_result->template_types[$replacement_atomic_type->param_name][$replacement_atomic_type->defining_class])
                         && isset($template_result->lower_bounds[$atomic_type->param_name][$atomic_type->defining_class])
@@ -2762,7 +2761,6 @@ final class TemplateStandinTypeReplacer
                             $atomic_types[] = $nested_type_atomic;
                         }
                     }
-                    // @codingStandardsIgnoreEnd
 
                     if (!$replacements_found) {
                         $atomic_types[] = $replacement_atomic_type;
